@@ -143,7 +143,7 @@ export interface ContentfulTrackEntry {
 }
 
 // =============================================
-// BEURS 2026 — UITGENODIGDE BANEN
+// GASTBANEN (banen van andere verenigingen)
 // =============================================
 
 export interface BeursLayout {
@@ -160,7 +160,7 @@ export interface BeursLayout {
 }
 
 // =============================================
-// BEURS 2026 — HIGHLIGHTS (terugblik)
+// EVENEMENTEN — TERUGBLIKKEN
 // =============================================
 
 export interface BeursLink {
@@ -172,19 +172,54 @@ export interface BeursLink {
   afbeelding?: ContentfulImage
 }
 
-export interface BeursHighlights {
+/** Een extra onderdeel op een terugblikpagina, bijvoorbeeld de winnaar van een wedstrijd. */
+export interface TerugblikSectie {
+  id: string
+  label?: string
+  kop: string
+  tekst?: ContentfulRichText
+  fotos: ContentfulImage[]
+}
+
+/** Een eigen WMC-baan die op het evenement stond; linkt naar /onze-banen/[slug]. */
+export interface TerugblikBaan {
+  id: string
+  name: string
+  slug: string
+  groupName?: string
+  scale?: string
+  shortDescription?: string
+  coverImage?: ContentfulImage
+}
+
+/** Wat het menu en de overzichtspagina nodig hebben. */
+export interface TerugblikSamenvatting {
   id: string
   titel: string
+  slug: string
+  /** Kopje in het menu, bijvoorbeeld "WMC beurzen". Leeg = los menu-item. */
+  menuGroep?: string
+  /** Tekst in het menu, bijvoorbeeld "2026". Leeg = de titel. */
+  menuLabel?: string
+  /** ISO-datum (JJJJ-MM-DD) van de eerste dag. */
+  datum: string
+  einddatum?: string
+  locatie?: string
   intro?: string
+  coverfoto?: ContentfulImage
+}
+
+export interface Terugblik extends TerugblikSamenvatting {
   verhaal?: ContentfulRichText
   fotos: ContentfulImage[]
-  booknookKop?: string
-  booknookTekst?: ContentfulRichText
-  booknookFotos: ContentfulImage[]
+  secties: TerugblikSectie[]
   linksKop?: string
   links: BeursLink[]
-  toonBanen: boolean
+  banenKop?: string
+  eigenBanen: TerugblikBaan[]
+  gastBanen: BeursLayout[]
   toonSponsoren: boolean
+  ctaTekst?: string
   seoOmschrijving?: string
 }
 

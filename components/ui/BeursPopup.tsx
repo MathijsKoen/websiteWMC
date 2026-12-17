@@ -124,7 +124,7 @@ export function BeursPopup() {
 
                     <div className="flex flex-col sm:flex-row gap-3">
                       <Link
-                        href="/beurs-2026"
+                        href="/evenementen/beurs-2026"
                         onClick={dismiss}
                         className="font-headline flex-1 inline-flex items-center justify-center gap-2 bg-[#cc0000] hover:bg-[#9e0000] text-white font-black text-sm px-6 py-3.5 transition-colors duration-200"
                       >

@@ -4,7 +4,8 @@ import { Header } from '@/components/layout/Header'
 import { Footer } from '@/components/layout/Footer'
 import { CookieConsent } from '@/components/ui/CookieConsent'
 import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics'
-import { getAllTracks } from '@/lib/contentful/queries'
+import { getAllTerugblikken, getAllTracks } from '@/lib/contentful/queries'
+import { toMenuItems } from '@/lib/terugblik'
 import './globals.css'
 
 const spaceGrotesk = Space_Grotesk({
@@ -62,7 +63,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const tracks = await getAllTracks()
+  const [tracks, terugblikken] = await Promise.all([getAllTracks(), getAllTerugblikken()])
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -99,7 +100,10 @@ export default async function RootLayout({
         >
           Ga naar inhoud
         </a>
-        <Header tracks={tracks.map((track) => ({ slug: track.slug, name: track.name }))} />
+        <Header
+          tracks={tracks.map((track) => ({ slug: track.slug, name: track.name }))}
+          events={toMenuItems(terugblikken)}
+        />
         <main id="main-content" className="flex-1 pt-20">{children}</main>
         <Footer />
         <CookieConsent />

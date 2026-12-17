@@ -24,15 +24,18 @@ Benodigde omgevingsvariabelen:
 - `CONTENTFUL_PREVIEW_TOKEN`
 - `CONTENTFUL_MANAGEMENT_TOKEN`
 
-De pagina `/beurs-2026` (Highlights Beurs 2026) gebruikt de content types `beursHighlights` (één item: titel, inleiding, terugblik, foto's, links, banen/sponsoren aan of uit) en `beursLink`. Aanmaken met:
+**Evenementen / terugblikken** (`/evenementen` en `/evenementen/<slug>`) komen uit het content type `terugblik` ("Terugblik evenement"). Elk item wordt een eigen pagina en verschijnt vanzelf in het menu onder *Evenementen*. Items met dezelfde *Menu: groep* (bijv. "WMC beurzen") komen daar onder één kopje, met *Menu: naam* (bijv. "2026") als subkopje; zonder groep staat een evenement los in het menu. Lege onderdelen (verhaal, foto's, extra onderdelen, links, banen) worden niet getoond. Extra blokken zoals "Winnaar booknook-wedstrijd" zijn items van het type `terugblikSectie`; links gebruiken `beursLink`, gastbanen `beursLayout` ("Gastbaan").
+
+Content types aanmaken en de oude beurspagina omzetten (eenmalig):
 
 ```bash
-npx contentful-cli space migration --space-id <SPACE_ID> --management-token <TOKEN> scripts/migrations/beurs-highlights.js
+npx contentful-cli space migration --space-id <SPACE_ID> --management-token <TOKEN> scripts/migrations/terugblik.js
+node --env-file=.env.local scripts/migrate-beurs-naar-terugblik.mjs --dry-run
+node --env-file=.env.local scripts/migrate-beurs-naar-terugblik.mjs
 ```
 
-Daarna `scripts/migrations/beurs-highlights-2.js` (terugblik, cijfers, sponsoren, foto-widget), `beurs-highlights-3.js` (voorbeeldafbeelding bij links) en `beurs-highlights-4.js` (winnaar booknook-wedstrijd) op dezelfde manier.
+De oude URL `/beurs-2026` stuurt door naar `/evenementen/beurs-2026` (zie `next.config.ts`). Het oude type `beursHighlights` wordt niet meer gebruikt en mag na controle in Contentful worden verwijderd; de migraties `scripts/migrations/beurs-highlights*.js` zijn alleen nog historie.
 
-Wijzigingen in Contentful staan binnen ongeveer 5 minuten live (cache van `getBeursHighlights`).
 
 ---
 
@@ -90,7 +93,6 @@ Maak een `.env.local` bestand aan op basis van `.env.local.example`:
 | `RESEND_API_KEY` | Resend | API-sleutel voor e-mailverzending |
 | `DECLARATIE_EMAIL` | Resend | E-mailadres ontvanger declaraties |
 | `RECAPTCHA_SECRET_KEY` | Google reCAPTCHA | Geheime sleutel voor server-side verificatie |
-| `NEXT_PUBLIC_SHOW_BEURS_PAGE` | Website | Zet de pagina Highlights Beurs 2026 (`/beurs-2026`) en de links ernaartoe aan met `true` of uit met `false` (standaard: aan) |
 | `MEMBER_USERNAME` | Ledenportaal | Gebruikersnaam voor het ledenportaal |
 | `MEMBER_PASSWORD` | Ledenportaal | Wachtwoord voor het ledenportaal |
 | `SESSION_SECRET` | Ledenportaal | Willekeurige string voor sessieversleuteling |

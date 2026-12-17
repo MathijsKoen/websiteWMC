@@ -1,7 +1,7 @@
 import type { EntrySkeletonType, EntryFieldTypes } from 'contentful'
 import { unstable_cache } from 'next/cache'
 import { getContentfulClient } from './client'
-import type { NewsArticle, AgendaEvent, TrackInfo, Sponsor, BeursLayout, BeursHighlights, ContentfulImage, SiteSettings, TimelineItem, RecurrenceInterval, MemberAnnouncement, MemberDocument } from './types'
+import type { NewsArticle, AgendaEvent, TrackInfo, Sponsor, BeursLayout, BeursLink, ContentfulImage, ContentfulRichText, SiteSettings, TimelineItem, RecurrenceInterval, MemberAnnouncement, MemberDocument, Terugblik, TerugblikBaan, TerugblikSamenvatting, TerugblikSectie } from './types'
 
 // =============================================
 // ENTRY SKELETON TYPES (Contentful SDK v11)
@@ -87,20 +87,38 @@ interface BeursLinkSkeleton extends EntrySkeletonType {
   }
 }
 
-interface BeursHighlightsSkeleton extends EntrySkeletonType {
-  contentTypeId: 'beursHighlights'
+interface TerugblikSectieSkeleton extends EntrySkeletonType {
+  contentTypeId: 'terugblikSectie'
+  fields: {
+    label?: EntryFieldTypes.Symbol
+    kop: EntryFieldTypes.Symbol
+    tekst?: EntryFieldTypes.RichText
+    fotos?: EntryFieldTypes.Array<EntryFieldTypes.AssetLink>
+  }
+}
+
+interface TerugblikSkeleton extends EntrySkeletonType {
+  contentTypeId: 'terugblik'
   fields: {
     titel: EntryFieldTypes.Symbol
+    slug: EntryFieldTypes.Symbol
+    menuGroep?: EntryFieldTypes.Symbol
+    menuLabel?: EntryFieldTypes.Symbol
+    datum: EntryFieldTypes.Date
+    einddatum?: EntryFieldTypes.Date
+    locatie?: EntryFieldTypes.Symbol
     intro?: EntryFieldTypes.Text
+    coverfoto?: EntryFieldTypes.AssetLink
     verhaal?: EntryFieldTypes.RichText
     fotos?: EntryFieldTypes.Array<EntryFieldTypes.AssetLink>
-    booknookKop?: EntryFieldTypes.Symbol
-    booknookTekst?: EntryFieldTypes.RichText
-    booknookFotos?: EntryFieldTypes.Array<EntryFieldTypes.AssetLink>
+    secties?: EntryFieldTypes.Array<EntryFieldTypes.EntryLink<TerugblikSectieSkeleton>>
     linksKop?: EntryFieldTypes.Symbol
     links?: EntryFieldTypes.Array<EntryFieldTypes.EntryLink<BeursLinkSkeleton>>
-    toonBanen?: EntryFieldTypes.Boolean
+    banenKop?: EntryFieldTypes.Symbol
+    eigenBanen?: EntryFieldTypes.Array<EntryFieldTypes.EntryLink<TrackSkeleton>>
+    gastBanen?: EntryFieldTypes.Array<EntryFieldTypes.EntryLink<BeursLayoutSkeleton>>
     toonSponsoren?: EntryFieldTypes.Boolean
+    ctaTekst?: EntryFieldTypes.Symbol
     seoOmschrijving?: EntryFieldTypes.Symbol
   }
 }
@@ -558,51 +576,10 @@ export const getSiteSettings = unstable_cache(
 )
 
 // =============================================
-// BEURS 2026 — UITGENODIGDE BANEN
+// EVENEMENTEN — TERUGBLIKKEN
 // =============================================
 
-export const getAllBeursLayouts = unstable_cache(
-  async (): Promise<BeursLayout[]> => {
-    try {
-      const entries = await getContentfulClient().getEntries<BeursLayoutSkeleton>({
-        content_type: 'beursLayout',
-        order: ['fields.name'],
-      })
-
-      return entries.items.map((item) => ({
-        id: item.sys.id,
-        name: item.fields.name as string,
-        slug: item.fields.slug as string,
-        club: item.fields.club as string,
-        city: item.fields.city as string,
-        scale: item.fields.scale as string | undefined,
-        description: item.fields.description as string | undefined,
-        coverImage: item.fields.coverImage as BeursLayout['coverImage'],
-        images: item.fields.images as BeursLayout['images'],
-        website: item.fields.website as string | undefined,
-      }))
-    } catch {
-      return []
-    }
-  },
-  ['contentful-beurs-layouts'],
-  { revalidate: TTL_STATIC, tags: ['beurs', 'contentful'] }
-)
-
-// =============================================
-// BEURS 2026 — HIGHLIGHTS
-// =============================================
-
-// Fallback zolang er nog geen "Highlights Beurs"-item in Contentful staat
-const BEURS_HIGHLIGHTS_FALLBACK: BeursHighlights = {
-  id: 'fallback',
-  titel: 'Highlights Beurs 2026',
-  fotos: [],
-  booknookFotos: [],
-  links: [],
-  toonBanen: false,
-  toonSponsoren: false,
-}
+type LinkedEntry = { sys: { id: string }; fields?: Record<string, unknown> }
 
 /**
  * Verwijderde of ongepubliceerde assets komen terug als losse verwijzing
@@ -614,52 +591,175 @@ function toImages(assets: unknown): ContentfulImage[] {
     .filter((foto) => foto.fields.file.contentType.startsWith('image/'))
 }
 
-export const getBeursHighlights = unstable_cache(
-  async (): Promise<BeursHighlights> => {
+function toImage(asset: unknown): ContentfulImage | undefined {
+  return asset ? toImages([asset])[0] : undefined
+}
+
+/** Ook verwijderde of ongepubliceerde items in een verwijzingenlijst hebben geen `fields`. */
+function resolvedEntries(value: unknown): Array<{ id: string; fields: Record<string, unknown> }> {
+  return ((value ?? []) as LinkedEntry[])
+    .filter((entry) => entry?.fields)
+    .map((entry) => ({ id: entry.sys.id, fields: entry.fields! }))
+}
+
+function optionalString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
+
+/** Contentful-datums kunnen een tijd bevatten; we bewaren alleen JJJJ-MM-DD. */
+function toDateOnly(value: unknown): string | undefined {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : undefined
+}
+
+function toSamenvatting(
+  id: string,
+  fields: Record<string, unknown>,
+  coverfoto: ContentfulImage | undefined
+): TerugblikSamenvatting {
+  return {
+    id,
+    titel: fields.titel as string,
+    slug: fields.slug as string,
+    menuGroep: optionalString(fields.menuGroep),
+    menuLabel: optionalString(fields.menuLabel),
+    datum: toDateOnly(fields.datum) ?? '',
+    einddatum: toDateOnly(fields.einddatum),
+    locatie: optionalString(fields.locatie),
+    intro: optionalString(fields.intro),
+    coverfoto,
+  }
+}
+
+/**
+ * Alle terugblikken, nieuwste eerst — voor het menu en de overzichtspagina.
+ *
+ * Bewust zonder `include`: anders stuurt Contentful van elk evenement álle
+ * foto's mee. We halen alleen de coverfoto op (of anders de eerste foto).
+ */
+export const getAllTerugblikken = unstable_cache(
+  async (): Promise<TerugblikSamenvatting[]> => {
     try {
-      const entries = await getContentfulClient().getEntries<BeursHighlightsSkeleton>({
-        content_type: 'beursHighlights',
-        limit: 1,
-        include: 2,
+      const client = getContentfulClient()
+      const entries = await client.getEntries<TerugblikSkeleton>({
+        content_type: 'terugblik',
+        order: ['-fields.datum'],
+        include: 0,
+        limit: 1000,
       })
 
-      if (!entries.items.length) return BEURS_HIGHLIGHTS_FALLBACK
+      const items = entries.items
+        .filter((item) => typeof item.fields.titel === 'string' && typeof item.fields.slug === 'string')
+        .map((item) => {
+          const cover = item.fields.coverfoto as unknown as LinkedEntry | undefined
+          const fotos = (item.fields.fotos ?? []) as unknown as LinkedEntry[]
+          return { item, coverId: cover?.sys?.id ?? fotos[0]?.sys?.id }
+        })
+
+      const coverIds = [...new Set(items.map(({ coverId }) => coverId).filter(Boolean))] as string[]
+      const assets = coverIds.length
+        ? await client.getAssets({ 'sys.id[in]': coverIds, limit: 1000 })
+        : { items: [] }
+      const assetById = new Map(assets.items.map((asset) => [asset.sys.id, asset]))
+
+      return items.map(({ item, coverId }) =>
+        toSamenvatting(
+          item.sys.id,
+          item.fields as Record<string, unknown>,
+          coverId ? toImage(assetById.get(coverId)) : undefined
+        )
+      )
+    } catch {
+      return []
+    }
+  },
+  ['contentful-all-terugblikken'],
+  { revalidate: TTL_CONTENT, tags: ['terugblik', 'contentful'] }
+)
+
+export const getTerugblikBySlug = unstable_cache(
+  async (slug: string): Promise<Terugblik | null> => {
+    try {
+      const entries = await getContentfulClient().getEntries<TerugblikSkeleton>({
+        content_type: 'terugblik',
+        'fields.slug': slug,
+        limit: 1,
+        // terugblik → sectie/link/baan → foto
+        include: 3,
+      })
+
+      if (!entries.items.length) return null
 
       const item = entries.items[0]
-      // Ook verwijderde of ongepubliceerde links hebben geen `fields`.
-      const links =((item.fields.links ?? []) as unknown as Array<{ sys: { id: string }; fields?: Record<string, unknown> }>)
-        .filter((link) => typeof link.fields?.label === 'string' && typeof link.fields?.url === 'string')
-        .map((link) => ({
-          id: link.sys.id,
-          label: link.fields!.label as string,
-          url: link.fields!.url as string,
-          omschrijving: link.fields!.omschrijving as string | undefined,
-          afbeelding: (link.fields!.afbeelding as Partial<ContentfulImage> | undefined)?.fields?.file?.url
-            ? (link.fields!.afbeelding as ContentfulImage)
-            : undefined,
+      const fields = item.fields as Record<string, unknown>
+      const fotos = toImages(fields.fotos)
+
+      const secties: TerugblikSectie[] = resolvedEntries(fields.secties)
+        .filter(({ fields: f }) => typeof f.kop === 'string')
+        .map(({ id, fields: f }) => ({
+          id,
+          label: optionalString(f.label),
+          kop: f.kop as string,
+          tekst: f.tekst as ContentfulRichText | undefined,
+          fotos: toImages(f.fotos),
+        }))
+
+      const links: BeursLink[] = resolvedEntries(fields.links)
+        .filter(({ fields: f }) => typeof f.label === 'string' && typeof f.url === 'string')
+        .map(({ id, fields: f }) => ({
+          id,
+          label: f.label as string,
+          url: f.url as string,
+          omschrijving: optionalString(f.omschrijving),
+          afbeelding: toImage(f.afbeelding),
+        }))
+
+      const eigenBanen: TerugblikBaan[] = resolvedEntries(fields.eigenBanen)
+        .filter(({ fields: f }) => typeof f.name === 'string' && typeof f.slug === 'string')
+        .map(({ id, fields: f }) => ({
+          id,
+          name: f.name as string,
+          slug: f.slug as string,
+          groupName: optionalString(f.groupName),
+          scale: optionalString(f.scale),
+          shortDescription: optionalString(f.shortDescription),
+          coverImage: toImage(f.coverImage),
+        }))
+
+      const gastBanen: BeursLayout[] = resolvedEntries(fields.gastBanen)
+        .filter(({ fields: f }) => typeof f.name === 'string')
+        .map(({ id, fields: f }) => ({
+          id,
+          name: f.name as string,
+          slug: f.slug as string,
+          club: (f.club as string) ?? '',
+          city: (f.city as string) ?? '',
+          scale: optionalString(f.scale),
+          description: optionalString(f.description),
+          coverImage: toImage(f.coverImage),
+          images: toImages(f.images),
+          website: optionalString(f.website),
         }))
 
       return {
-        id: item.sys.id,
-        titel: (item.fields.titel as string) ?? BEURS_HIGHLIGHTS_FALLBACK.titel,
-        intro: item.fields.intro as string | undefined,
-        verhaal: item.fields.verhaal as BeursHighlights['verhaal'],
-        fotos: toImages(item.fields.fotos),
-        booknookKop: item.fields.booknookKop as string | undefined,
-        booknookTekst: item.fields.booknookTekst as BeursHighlights['booknookTekst'],
-        booknookFotos: toImages(item.fields.booknookFotos),
-        linksKop: item.fields.linksKop as string | undefined,
+        ...toSamenvatting(item.sys.id, fields, toImage(fields.coverfoto) ?? fotos[0]),
+        verhaal: fields.verhaal as ContentfulRichText | undefined,
+        fotos,
+        secties,
+        linksKop: optionalString(fields.linksKop),
         links,
-        toonBanen: (item.fields.toonBanen as boolean) ?? false,
-        toonSponsoren: (item.fields.toonSponsoren as boolean) ?? false,
-        seoOmschrijving: item.fields.seoOmschrijving as string | undefined,
+        banenKop: optionalString(fields.banenKop),
+        eigenBanen,
+        gastBanen,
+        toonSponsoren: (fields.toonSponsoren as boolean | undefined) ?? false,
+        ctaTekst: optionalString(fields.ctaTekst),
+        seoOmschrijving: optionalString(fields.seoOmschrijving),
       }
     } catch {
-      return BEURS_HIGHLIGHTS_FALLBACK
+      return null
     }
   },
-  ['contentful-beurs-highlights'],
-  { revalidate: TTL_CONTENT, tags: ['beurs', 'contentful'] }
+  ['contentful-terugblik-by-slug'],
+  { revalidate: TTL_CONTENT, tags: ['terugblik', 'contentful'] }
 )
 
 // =============================================

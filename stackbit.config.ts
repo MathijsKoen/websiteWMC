@@ -22,11 +22,12 @@ export default defineStackbitConfig({
     { name: 'newsArticle',  type: 'page', urlPath: '/nieuws/{slug}' },
     { name: 'agendaEvent',  type: 'page', urlPath: '/agenda/{slug}' },
     { name: 'track',        type: 'page', urlPath: '/onze-banen/{slug}' },
-    { name: 'beursHighlights', type: 'page', urlPath: '/beurs-2026' },
+    { name: 'terugblik',    type: 'page', urlPath: '/evenementen/{slug}' },
     // Data-modellen (geen eigen URL, globale instellingen)
     { name: 'siteSettings', type: 'data' },
     { name: 'beursLayout',  type: 'data' },
     { name: 'beursLink',    type: 'data' },
+    { name: 'terugblikSectie', type: 'data' },
   ],
 
   // siteMap vertelt de editor welke pagina's bestaan en wat hun URL is.
@@ -42,6 +43,7 @@ export default defineStackbitConfig({
       { stableId: 'agenda',     urlPath: '/agenda',       label: 'Agenda',     isHomePage: false },
       { stableId: 'contact',    urlPath: '/contact',      label: 'Contact',    isHomePage: false },
       { stableId: 'sponsoren',  urlPath: '/sponsoren',    label: 'Sponsoren',  isHomePage: false },
+      { stableId: 'evenementen', urlPath: '/evenementen', label: 'Evenementen', isHomePage: false },
     ]
 
     // Dynamische Contentful-pagina's
@@ -80,10 +82,10 @@ export default defineStackbitConfig({
               document,
               isHomePage: false,
             }]
-          case 'beursHighlights':
+          case 'terugblik':
             return [{
               stableId: document.id,
-              urlPath: '/beurs-2026',
+              urlPath: `/evenementen/${slug}`,
               document,
               isHomePage: false,
             }]

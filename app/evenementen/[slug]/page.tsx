@@ -19,8 +19,6 @@ import { getLinkPreview } from '@/lib/linkPreview'
 import { formatPeriode, terugblikHref } from '@/lib/terugblik'
 import { sbField, sbObject } from '@/lib/stackbit'
 
-export const revalidate = 300
-
 interface Props {
   params: Promise<{ slug: string }>
 }

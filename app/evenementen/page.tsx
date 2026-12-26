@@ -10,8 +10,6 @@ import { getAllTerugblikken } from '@/lib/contentful/queries'
 import type { TerugblikSamenvatting } from '@/lib/contentful/types'
 import { formatPeriode, groepeerTerugblikken, terugblikHref } from '@/lib/terugblik'
 
-export const revalidate = 300
-
 export const metadata: Metadata = {
   title: 'Evenementen',
   description:

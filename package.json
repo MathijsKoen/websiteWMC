@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "De Westfriese Modelspoor Club Website",
   "scripts": {
-    "build": "next build",
+    "build": "node -e \"require('fs').rmSync('.next/cache/fetch-cache',{recursive:true,force:true})\" && next build",
     "dev": "next dev",
     "start": "next start",
     "lint": "eslint .",
